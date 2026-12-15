@@ -17,14 +17,14 @@ import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { futureDate, futureMonthDay } from "./helpers";
 
-// Close on purpose: the nurse list only offers shifts dated before her license expires, and the seed's nurse-1 license
-// expires 2027-01-01. From then on these flows need a newer date in the seed.
 const SHIFT_IN_DAYS = 2;
 
 const REAL = !!process.env.E2E_REAL_API;
 const PASSWORD = process.env.E2E_PASSWORD ?? "Trial2026!";
 const ROOT = join(__dirname, "..", "..", ".."); // Playwright loads specs as CommonJS here (no import.meta)
-const resetDb = () => execSync("pnpm --filter api db:reset", { cwd: ROOT, stdio: "pipe" });
+// The nurse list only offers shifts dated before her license expires, and the spec seed's nurse-1 license ends 2027-01-01:
+// extend it for the run. The reset after the suite passes nothing, so the exact spec seed is what stays behind.
+const resetDb = (env: Record<string, string> = {}) => execSync("pnpm --filter api db:reset", { cwd: ROOT, stdio: "pipe", env: { ...process.env, ...env } });
 
 test.describe.configure({ mode: "serial" });
 test.skip(!REAL, "Real-API flows are opt-in: set E2E_REAL_API=1 with the API running (see the header of flows.spec.ts).");
@@ -44,7 +44,7 @@ const banner = (page: Page) => page.getByTestId("notification-banner");
 
 test.beforeAll(async ({ browser }) => {
   if (!REAL) return;
-  resetDb();
+  resetDb({ E2E_NURSE1_LICENSE_EXPIRES: "2099-01-01" });
   pages.agency = await loginAs(browser, "admin@sunrisehealth.example", /\/agency\/shifts$/);
   pages.nurse1 = await loginAs(browser, "maria.lopez@example.com", /\/nurse\/shifts$/);
   pages.nurse2 = await loginAs(browser, "james.cook@example.com", /\/nurse\/shifts$/);

@@ -59,6 +59,9 @@ export async function resetDatabase(rawUrl: string) {
   try {
     await migrate(db, { migrationsFolder: fileURLToPath(new URL("./migrations", import.meta.url)) });
     await seed(db);
+    // E2E only: the spec's nurse-1 license (2027-01-01) runs out in real time. Unset = exact spec seed. This file refuses non-local databases.
+    const licenseExpires = process.env.E2E_NURSE1_LICENSE_EXPIRES;
+    if (licenseExpires) await sql`UPDATE credentials SET expires_on = ${licenseExpires} WHERE id = 'cred-nurse-1'`;
   } finally {
     await sql.end();
   }
@@ -68,5 +71,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is required");
   await resetDatabase(url);
-  console.log("db reset: dropped, migrated, seeded (exact spec data)");
+  console.log(`db reset: dropped, migrated, seeded (${process.env.E2E_NURSE1_LICENSE_EXPIRES ? "spec data, nurse-1 license extended" : "exact spec data"})`);
 }

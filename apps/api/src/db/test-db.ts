@@ -32,3 +32,6 @@ export async function createTestDb() {
     drop,
   };
 }
+
+/** Call after seed(): the spec's nurse-1 license (2027-01-01) runs out in real time, so suites that claim as nurse-1 extend it here. */
+export const extendNurse1License = (t: { sql: postgres.Sql }) => t.sql`UPDATE credentials SET expires_on = '2099-01-01' WHERE id = 'cred-nurse-1'`;
