@@ -35,6 +35,9 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO shiftpatch_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM shiftpatch_app;
 -- Migration bookkeeping is the owner's business.
 REVOKE ALL ON ALL TABLES IN SCHEMA drizzle FROM shiftpatch_app;
+-- Except read-only access to the applied-migrations list, for GET /api/health/schema (CD migration gate, docs/release/cd-migration-check.md).
+GRANT USAGE ON SCHEMA drizzle TO shiftpatch_app;
+GRANT SELECT ON drizzle.__drizzle_migrations TO shiftpatch_app;
 
 -- Tables created by future migrations (run by the owner) get the same DML grant automatically.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO shiftpatch_app;
