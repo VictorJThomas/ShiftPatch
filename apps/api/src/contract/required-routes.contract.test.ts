@@ -18,7 +18,7 @@ import type { FastifyInstance, HTTPMethods } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { seed } from "../db/seed.js";
-import { createTestDb } from "../db/test-db.js";
+import { createTestDb, extendNurse1License } from "../db/test-db.js";
 
 const PASSWORD = "Trial2026!";
 const EMAIL = {
@@ -52,6 +52,7 @@ beforeAll(async () => {
   const t = await createTestDb();
   dropDb = t.drop;
   await seed(t.db);
+  await extendNurse1License(t);
   process.env.DATABASE_URL = t.url; // handlers read their DB from env, like production
   app = buildApp();
   await app.ready();

@@ -10,7 +10,7 @@ import {
   agencies, agencyMemberships, auditLog, credentials, files, hospitalNetworks, networkAgencies, networkMemberships, notifications, nurseProfiles, shifts, userProfiles, users,
 } from "../../db/schema/index.js";
 import { seed } from "../../db/seed.js";
-import { createTestDb } from "../../db/test-db.js";
+import { createTestDb, extendNurse1License } from "../../db/test-db.js";
 import { signAccessToken } from "../auth/tokens.js";
 
 let t: Awaited<ReturnType<typeof createTestDb>>;
@@ -31,6 +31,7 @@ const SECRET_KEY = "credentials/00000000-0000-4000-8000-secretsecret";
 beforeAll(async () => {
   t = await createTestDb();
   await seed(t.db);
+  await extendNurse1License(t);
   process.env.DATABASE_URL = t.url;
   // Second network: its own admin, agency, nurse (with a claimed shift) - everything below must stay invisible to network-default's admin.
   await t.db.insert(hospitalNetworks).values({ id: "network-2", name: "Second Network" });

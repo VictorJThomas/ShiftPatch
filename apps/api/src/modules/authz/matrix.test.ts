@@ -11,7 +11,7 @@ import {
   agencies, agencyMemberships, auditLog, credentials, hospitalNetworks, networkAgencies, networkMemberships, nurseProfiles, shifts, userProfiles, users,
 } from "../../db/schema/index.js";
 import { seed } from "../../db/seed.js";
-import { createTestDb } from "../../db/test-db.js";
+import { createTestDb, extendNurse1License } from "../../db/test-db.js";
 import { signAccessToken } from "../auth/tokens.js";
 
 type Role = "agency" | "nurse" | "admin";
@@ -30,6 +30,7 @@ const member = (userId: string, agencyId: string, role: "owner" | "manager" | "v
 beforeAll(async () => {
   t = await createTestDb();
   await seed(t.db);
+  await extendNurse1License(t);
   process.env.DATABASE_URL = t.url;
   // A second, isolated network with its own agency and admin.
   await t.db.insert(hospitalNetworks).values({ id: "network-2", name: "Second Network" });

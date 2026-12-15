@@ -8,7 +8,7 @@ import {
   agencies, agencyMemberships, auditLog, credentials, hospitalNetworks, networkAgencies, notifications, nurseProfiles, shiftCancellations, shifts, userProfiles, users,
 } from "../../db/schema/index.js";
 import { seed } from "../../db/seed.js";
-import { createTestDb } from "../../db/test-db.js";
+import { createTestDb, extendNurse1License } from "../../db/test-db.js";
 import { signAccessToken } from "../auth/tokens.js";
 import { documentUrl, review } from "../credentials/service.js";
 
@@ -57,6 +57,7 @@ async function mkShift(over: { id?: string; agencyId?: string; networkId?: strin
 beforeAll(async () => {
   t = await createTestDb();
   await seed(t.db);
+  await extendNurse1License(t);
   process.env.DATABASE_URL = t.url;
   await t.db.insert(hospitalNetworks).values({ id: "network-2", name: "Second Network" });
   await t.db.insert(agencies).values({ id: "agency-c", name: "Gulf Staffing" });
