@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { signIn } from "./helpers";
+import { futureDate, signIn } from "./helpers";
 import { MockApi } from "./mock-api";
 
 // The 15 required test IDs (docs/original/ShiftPatch-Technical-Spec.md, "Required test IDs"), checked per role against
@@ -108,7 +108,7 @@ test("agency: post button opens the form, submit button posts", async ({ page })
   expect(await attr(submit, "type")).toBe("submit");
   const dlg = page.getByRole("dialog");
   await dlg.getByText("RN", { exact: true }).first().click();
-  await dlg.getByLabel("Date").fill("2026-12-01");
+  await dlg.getByLabel("Date").fill(futureDate());
   await dlg.getByLabel("Start time").fill("07:00");
   await dlg.getByLabel("End time").fill("19:00");
   await submit.click();
@@ -156,7 +156,7 @@ test("admin: audit log pages with Load more and filters by agency", async ({ pag
 });
 
 test("nurse grid: 1 / 2 / 3 columns at 390 / 768 / 1440", async ({ page }) => {
-  for (const id of ["shift-4", "shift-5"]) api.shifts.push({ id, agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: "2026-12-01", startTime: "07:00", endTime: "19:00", status: "open", claimedBy: null });
+  for (const id of ["shift-4", "shift-5"]) api.shifts.push({ id, agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: futureDate(), startTime: "07:00", endTime: "19:00", status: "open", claimedBy: null });
   await signIn(page, "nurse");
   await expect(page.getByTestId("shift-list-item")).toHaveCount(4);
   const columns = () => page.locator(".card-grid > li").evaluateAll((lis) => new Set(lis.map((li) => Math.round(li.getBoundingClientRect().left))).size);
