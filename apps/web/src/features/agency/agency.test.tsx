@@ -30,6 +30,11 @@ beforeAll(() => {
   };
 });
 
+const FUTURE = (() => {
+  const [y, m, d] = todayIn("America/New_York").split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + 30)).toISOString().slice(0, 10);
+})();
+const FUTURE_LABEL = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${FUTURE}T00:00:00Z`));
 const SHIFT_1: CoverageRow = { id: "shift-1", agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: "2026-10-02", startTime: "19:00", endTime: "07:00", status: "open", claimedBy: null, claimedByName: null };
 const SHIFT_2: CoverageRow = { id: "shift-2", agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "LPN", date: "2026-10-03", startTime: "07:00", endTime: "19:00", status: "filled", claimedBy: "nurse-1", claimedByName: "Maria Lopez" };
 const SHIFT_3: CoverageRow = { id: "shift-3", agencyId: "agency-b", agencyName: "Metro Care Partners", role: "RN", date: "2026-10-04", startTime: "19:00", endTime: "07:00", status: "open", claimedBy: null, claimedByName: null };
@@ -255,7 +260,7 @@ describe("post shift form", () => {
     expect(within(dialog).getAllByText("Use HH:MM")).toHaveLength(2);
 
     fireEvent.click(within(dialog).getByLabelText(/^RN/));
-    fill(dialog, { date: "2026-12-01", start: "07:00", end: "07:00" });
+    fill(dialog, { date: FUTURE, start: "07:00", end: "07:00" });
     fireEvent.click(screen.getByTestId("agency-post-shift-submit-button"));
     expect(await within(dialog).findByText("Start and end must differ")).toBeTruthy();
     expect(posts("/api/shifts")).toHaveLength(0);
@@ -269,28 +274,28 @@ describe("post shift form", () => {
   });
 
   it("posts the exact body, notifies, closes and refetches", async () => {
-    overrides["POST /api/shifts"] = [201, { id: "shift-4", agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: "2026-12-01", startTime: "19:00", endTime: "07:00", status: "open", claimedBy: null }];
+    overrides["POST /api/shifts"] = [201, { id: "shift-4", agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: FUTURE, startTime: "19:00", endTime: "07:00", status: "open", claimedBy: null }];
     const dialog = await openForm();
     fireEvent.click(within(dialog).getByLabelText(/^RN/));
-    fill(dialog, { date: "2026-12-01", start: "19:00", end: "07:00" });
-    expect(within(dialog).getByText("Tue, Dec 1, 2026 · 19:00 → 07:00 · 12 h · Overnight")).toBeTruthy();
+    fill(dialog, { date: FUTURE, start: "19:00", end: "07:00" });
+    expect(within(dialog).getByText(`${FUTURE_LABEL} · 19:00 → 07:00 · 12 h · Overnight`)).toBeTruthy();
     fireEvent.click(screen.getByTestId("agency-post-shift-submit-button"));
     await waitFor(() => expect(toasts()).toContain("success:Shift posted"));
-    expect(useToastStore.getState().toasts[0]?.message).toContain("Tue, Dec 1, 2026 · 19:00 → 07:00");
-    expect(posts("/api/shifts")[0]?.body).toEqual({ role: "RN", date: "2026-12-01", startTime: "19:00", endTime: "07:00" });
+    expect(useToastStore.getState().toasts[0]?.message).toContain(`${FUTURE_LABEL} · 19:00 → 07:00`);
+    expect(posts("/api/shifts")[0]?.body).toEqual({ role: "RN", date: FUTURE, startTime: "19:00", endTime: "07:00" });
     expect(posts("/api/shifts")[0]?.headers["X-Agency-Id"]).toBe("agency-a");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(calls.filter((c) => c.path === "/api/agencies/agency-a/coverage")).toHaveLength(2));
   });
 
   it("submits from the footer button and with Enter from an input (button is outside the form)", async () => {
-    overrides["POST /api/shifts"] = [201, { id: "shift-4", agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: "2026-12-01", startTime: "19:00", endTime: "07:00", status: "open", claimedBy: null }];
+    overrides["POST /api/shifts"] = [201, { id: "shift-4", agencyId: "agency-a", agencyName: "Sunrise Health Staffing", role: "RN", date: FUTURE, startTime: "19:00", endTime: "07:00", status: "open", claimedBy: null }];
     const dialog = await openForm();
     expect(screen.getAllByTestId("agency-post-shift-submit-button")).toHaveLength(1);
     const submit = screen.getByTestId("agency-post-shift-submit-button") as HTMLButtonElement;
     expect(submit.form).toBe(dialog.querySelector("form"));
     fireEvent.click(within(dialog).getByLabelText(/^RN/));
-    fill(dialog, { date: "2026-12-01", start: "19:00", end: "07:00" });
+    fill(dialog, { date: FUTURE, start: "19:00", end: "07:00" });
     fireEvent.submit(dialog.querySelector("form") as HTMLFormElement); // what Enter in an input triggers
     await waitFor(() => expect(posts("/api/shifts")).toHaveLength(1));
   });
@@ -299,11 +304,11 @@ describe("post shift form", () => {
     overrides["POST /api/shifts"] = [403, { error: "Forbidden" }];
     const dialog = await openForm();
     fireEvent.click(within(dialog).getByLabelText(/^LPN/));
-    fill(dialog, { date: "2026-12-01", start: "07:00", end: "19:00" });
+    fill(dialog, { date: FUTURE, start: "07:00", end: "19:00" });
     fireEvent.click(screen.getByTestId("agency-post-shift-submit-button"));
     await waitFor(() => expect(toasts()).toContain("error:Forbidden"));
     expect(screen.getByRole("dialog", { name: "Post a shift" })).toBeTruthy();
-    expect((within(dialog).getByLabelText("Date") as HTMLInputElement).value).toBe("2026-12-01");
+    expect((within(dialog).getByLabelText("Date") as HTMLInputElement).value).toBe(FUTURE);
   });
 });
 
@@ -421,7 +426,7 @@ describe("postShiftSchemaFor (past-date rule)", () => {
   it("accepts today and later, refuses yesterday", () => {
     const s = postShiftSchemaFor("2026-11-10");
     expect(s.safeParse({ ...base, date: "2026-11-10" }).success).toBe(true);
-    expect(s.safeParse({ ...base, date: "2026-12-01" }).success).toBe(true);
+    expect(s.safeParse({ ...base, date: FUTURE }).success).toBe(true);
     expect(s.safeParse({ ...base, date: "2026-11-09" }).success).toBe(false);
   });
   it("todayIn uses the shift's timezone, not the browser's", () => {

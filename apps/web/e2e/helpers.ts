@@ -1,6 +1,15 @@
 import { expect, type Page } from "@playwright/test";
 import { USERS, type UserKey } from "./mock-api";
 
+/** YYYY-MM-DD, `days` after today in the form's timezone (America/New_York by default). */
+export const futureDate = (days = 30, timezone = "America/New_York") => {
+  const [y, m, d] = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date()).split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
+};
+
+/** "Jan 13" style month + day of futureDate(), for matching rendered shift cards. */
+export const futureMonthDay = (days = 30) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(new Date(`${futureDate(days)}T00:00:00Z`));
+
 export const HOME = { nurse: "/nurse/shifts", agency: "/agency/shifts", admin: "/admin/dashboard" } as const;
 export const homeFor = (key: UserKey) => HOME[USERS[key].user.role];
 

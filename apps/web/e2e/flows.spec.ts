@@ -15,6 +15,7 @@
 import { execSync } from "node:child_process";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { futureDate, futureMonthDay } from "./helpers";
 
 const REAL = !!process.env.E2E_REAL_API;
 const PASSWORD = process.env.E2E_PASSWORD ?? "Trial2026!";
@@ -72,12 +73,12 @@ test("seed state: agency-a sees shift-1 open and shift-2 filled", async () => {
   await expect(page.getByTestId("agency-shift-count")).toHaveText("2 shifts");
 });
 
-test("agency-a posts an RN shift (2026-12-01 07:00-19:00)", async () => {
+test("agency-a posts an RN shift (+30 days 07:00-19:00)", async () => {
   const page = pages.agency!;
   await page.getByTestId("agency-post-shift-button").click();
   const dlg = page.getByRole("dialog");
   await dlg.getByText("RN", { exact: true }).first().click();
-  await dlg.getByLabel("Date").fill("2026-12-01");
+  await dlg.getByLabel("Date").fill(futureDate());
   await dlg.getByLabel("Start time").fill("07:00");
   await dlg.getByLabel("End time").fill("19:00");
   const created = page.waitForResponse((r) => r.url().endsWith("/api/shifts") && r.request().method() === "POST");
@@ -93,7 +94,7 @@ test("agency-a posts an RN shift (2026-12-01 07:00-19:00)", async () => {
 test("nurse-1 claims it in one click -> 'Shift claimed'", async () => {
   const page = pages.nurse1!;
   await page.reload(); // pick up the new shift (one refresh for this session family)
-  const card = page.getByTestId("shift-list-item").filter({ hasText: "Dec 1" });
+  const card = page.getByTestId("shift-list-item").filter({ hasText: futureMonthDay() });
   await expect(card).toHaveCount(1);
   await card.getByTestId("shift-claim-button").click();
   await expect(banner(page)).toContainText("Shift claimed");
@@ -131,14 +132,14 @@ test("nurse-1 cancels from My shifts in one click -> 'Shift cancelled', shift re
   const page = pages.nurse1!;
   await nav(page, "/nurse/my-shifts");
   await expect(page.getByRole("heading", { name: /^Upcoming\s*2$/ })).toBeVisible(); // seed shift-2 + the one claimed above
-  const mine = page.locator("article").filter({ hasText: "Dec 1" });
+  const mine = page.locator("article").filter({ hasText: futureMonthDay() });
   await expect(mine.getByText("Claimed by you")).toBeVisible();
   await adminRow(postedId); // table filtered to it before the cancel: the reopen must come from the poll
   await mine.getByTestId("shift-cancel-button").click();
   await expect(banner(page)).toContainText("Shift cancelled");
   await expect(mine).toHaveCount(0);
   await nav(page, "/nurse/shifts");
-  await expect(page.getByTestId("shift-list-item").filter({ hasText: "Dec 1" })).toHaveCount(1);
+  await expect(page.getByTestId("shift-list-item").filter({ hasText: futureMonthDay() })).toHaveCount(1);
   await expect(await adminBadge(postedId)).toHaveText("Open", { timeout: 17_000 });
 });
 
