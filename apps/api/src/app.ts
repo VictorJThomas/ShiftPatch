@@ -4,6 +4,7 @@ import rateLimit from "@fastify/rate-limit";
 import { DrizzleQueryError } from "drizzle-orm";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import { createDb } from "./db/client.js";
+import { readSchemaStatus } from "./db/schema-status.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { auditRoutes } from "./modules/audit/routes.js";
 import type { ObjectStorage } from "./lib/storage.js";
@@ -92,6 +93,11 @@ export function buildApp({ logger = false, storage }: { logger?: LoggerOption; s
   app.register(async (scope) => inspectionRoutes(scope, db, storage));
 
   app.get("/api/health", () => ({ status: "ok" }));
+  // CD gate (FR-09): unlike /api/health this one touches the DB. 503 unless every bundled migration is applied.
+  app.get("/api/health/schema", async (_req, reply) => {
+    const res = await readSchemaStatus(db());
+    return reply.code(res.status === "ok" ? 200 : 503).send(res);
+  });
 
   app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: "Not found" }));
   app.setErrorHandler((err: Error & { statusCode?: number }, req, reply) => {
