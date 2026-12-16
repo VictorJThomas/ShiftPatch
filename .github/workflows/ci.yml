@@ -172,4 +172,17 @@ jobs:
           done
           echo "health check failed: $PROD_URL/api/health" >&2
           exit 1
-
+      # FR-09: fail CD when prod's migrations do not match this commit (the 0005 incident). /api/health skips the DB; this does not.
+      # `expected` must be this commit's count: while Railway rolls over, the old API can still answer "ok" about its own list.
+      # Needs SELECT on drizzle.__drizzle_migrations for shiftpatch_app (docs/release/cd-migration-check.md).
+      - name: Schema migration check
+        run: |
+          want=$(jq '.entries | length' apps/api/src/db/migrations/meta/_journal.json)
+          for i in $(seq 1 18); do
+            code=$(curl -sS --max-time 10 -o schema.json -w '%{http_code}' "$PROD_URL/api/health/schema" || true)
+            echo "attempt $i: HTTP $code $(cat schema.json 2>/dev/null)"
+            if [ "$code" = "200" ] && [ "$(jq .expected schema.json)" = "$want" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "schema check failed: prod does not have exactly the $want migrations of this commit" >&2
+          exit 1

@@ -13,7 +13,7 @@ Context: on 2026-11-10 prod missed migration 0005 (Railway pre-deploy did not ap
 
 drizzle stores no tags: `drizzle.__drizzle_migrations(id, hash, created_at)` with `created_at` = the journal entry's `when`. Rows are matched to `meta/_journal.json` by `when`; the journal is imported as JSON (`resolveJsonModule`), so it ships in `dist/`. `/api/health` is unchanged.
 
-### Prerequisite: grant (owner action, not done here)
+### Prerequisite: grant (owner action; must be in production before the step is merged)
 
 `docs/security/db-least-privilege.sql` runs `REVOKE ALL ON ALL TABLES IN SCHEMA drizzle FROM shiftpatch_app`, so with the least-privilege runtime role the check returns `unknown` / `reason:"42501"` (permission denied) and would fail CD forever. Before enabling the CD step, as the owner role:
 
@@ -22,27 +22,30 @@ GRANT USAGE ON SCHEMA drizzle TO shiftpatch_app;
 GRANT SELECT ON drizzle.__drizzle_migrations TO shiftpatch_app;
 ```
 
-and add the same two lines to `docs/security/db-least-privilege.sql` (replacing the blanket revoke for this one table). Read-only; no DDL rights are added.
+The same two lines are in `docs/security/db-least-privilege.sql`, so a reseed keeps them. Merge the step only when `/api/health/schema` answers 200 in production; otherwise every deploy fails. Read-only; no DDL rights are added.
 
-## Proposed workflow step (.github/ is protected; apply by hand)
+## Workflow step (.github/ is protected; apply by hand)
 
 Add to the `deploy` job in `.github/workflows/ci.yml`, after the web deploy and next to the existing "Smoke test". It must target the API origin so it checks the freshly deployed Railway API, not a stale one. `PROD_URL` goes through the Vercel `/api` rewrite, which is also fine. Railway can still be rolling over when Vercel finishes, so it retries (about 3 min).
 
 ```yaml
-      # FR-09: fail CD when prod's migrations are behind the deployed build (the 0005 incident). Health skips the DB; this does not.
+      # FR-09: fail CD when prod's migrations do not match this commit (the 0005 incident). /api/health skips the DB; this does not.
+      # `expected` must be this commit's count: while Railway rolls over, the old API can still answer "ok" about its own list.
+      # Needs SELECT on drizzle.__drizzle_migrations for shiftpatch_app (docs/release/cd-migration-check.md).
       - name: Schema migration check
         run: |
+          want=$(jq '.entries | length' apps/api/src/db/migrations/meta/_journal.json)
           for i in $(seq 1 18); do
-            code=$(curl -sS --max-time 10 -o schema.json -w '%{http_code}' "$PROD_URL/api/health/schema" || echo 000)
+            code=$(curl -sS --max-time 10 -o schema.json -w '%{http_code}' "$PROD_URL/api/health/schema" || true)
             echo "attempt $i: HTTP $code $(cat schema.json 2>/dev/null)"
-            if [ "$code" = "200" ]; then exit 0; fi
+            if [ "$code" = "200" ] && [ "$(jq .expected schema.json)" = "$want" ]; then exit 0; fi
             sleep 10
           done
-          echo "schema check failed: prod DB migrations do not match the deployed build" >&2
+          echo "schema check failed: prod does not have exactly the $want migrations of this commit" >&2
           exit 1
 ```
 
-Notes: a genuinely behind DB returns 503 on every attempt, so the job fails after ~3 min (acceptable cost; shorten the loop if preferred). Because the `ahead` status also fails, a rollback of the API without a DB rollback fails this step too; that is intended (it flags drift), but re-run or skip by hand if a rollback is deliberate. Output contains no secrets.
+Notes: the step also compares `expected` with the migrations in the commit, because during the rollover the old API can answer "ok" about its own, shorter list. A genuinely behind DB returns 503 on every attempt, so the job fails after ~3 min (acceptable cost; shorten the loop if preferred). Because the `ahead` status also fails, a rollback of the API without a DB rollback fails this step too; that is intended (it flags drift), but re-run or skip by hand if a rollback is deliberate. Output contains no secrets.
 
 ## Replay the 0005 incident locally
 
